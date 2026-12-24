@@ -25,6 +25,9 @@ class Evidence(unittest.TestCase):
         for evidence in (["OOMKilled at 10:42"], ["FATAL"], []):
             self.assertTrue(problems({**GOOD, "evidence": evidence}, SEEN), evidence)
 
+    def test_text_must_fit_the_resource(self):
+        self.assertTrue(problems({**GOOD, "cause": "x" * 2001}, SEEN))
+
     def test_action_needs_its_argument(self):
         self.assertTrue(problems({**GOOD, "revision": 0}, SEEN))
         self.assertTrue(problems({**GOOD, "action": "scale"}, SEEN))

@@ -55,6 +55,8 @@ def problems(proposal, seen):
         needle = " ".join(quote.split())
         if len(needle) < 8 or needle not in haystack:
             found.append(f"not an exact quote from tool output: {quote!r}")
+    if max(map(len, [proposal["cause"], proposal["next_step"], *quotes])) > 2000:
+        found.append("keep every text under 2000 characters")
     if proposal["action"] == "rollback" and proposal["revision"] < 1:
         found.append("rollback needs a revision")
     if proposal["action"] == "scale" and proposal["replicas"] < 1:

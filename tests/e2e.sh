@@ -101,6 +101,8 @@ refused "already approved" kubectl create -f "$forged"
 kubectl -n shop delete rolebinding too-generous
 refused "approval.by must be" kubectl -n shop patch proposal "$first" --type merge -p '{"approval":{"decision":"approve","by":"someone-else"}}'
 refused "cannot change" kubectl -n shop patch proposal "$first" --type merge -p '{"spec":{"revision":2}}'
+refused "has been modified" kubectl -n shop patch proposal "$first" --subresource=status --type merge \
+  -p '{"metadata":{"resourceVersion":"1"},"status":{"phase":"Running"}}'
 echo "ok: neither service account can approve, forge or edit a proposal"
 
 kubectl twokey approve "$first" -n shop

@@ -82,6 +82,7 @@ People who approve need `get` and `patch` on `proposals` in the namespace. Other
 
 - **Logs leave the cluster.** They go to the Claude API. Common secret formats are removed first, but that filter is a safety net, not a guarantee. Check your data rules before using it on real workloads. Claude Opus 5.6, the default model, requires 30-day data retention.
 - **Deployments only.** No StatefulSets, nodes or databases.
+- **Autoscaled Deployments.** Each autoscaler change moves the generation, so an approval often arrives too late and is refused.
 - **Quoting is not understanding.** The check proves the evidence exists, not that the conclusion is right. That is what the person is for.
 - **Metrics are not limited by namespace.** With `prometheusUrl` set, the model can query anything that Prometheus serves.
 - **The queue is in memory.** If the agent restarts mid-investigation, the alert is picked up again when Alertmanager repeats it.
