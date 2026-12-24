@@ -1,0 +1,39 @@
+{{- $release := .Release }}
+{{- range $role := list "agent" "executor" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: twokey-{{ $role }}
+---
+{{- end }}
+{{- range required "set namespaces: the list of namespaces to look after" .Values.namespaces }}
+# First key: reads, and writes proposals. No verb here can change a workload or a decision.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: twokey-agent, namespace: {{ . }}}
+rules:
+  - {apiGroups: [""], resources: [pods, pods/log, events], verbs: [get, list]}
+  - {apiGroups: [apps], resources: [deployments, replicasets], verbs: [get, list]}
+  - {apiGroups: [twokey.mohamed-salih.github.io], resources: [proposals], verbs: [get, create]}
+---
+# Second key: runs approved proposals. It can report on them, not write or approve them.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: twokey-executor, namespace: {{ . }}}
+rules:
+  - {apiGroups: [apps], resources: [deployments], verbs: [get, patch]}
+  - {apiGroups: [apps], resources: [replicasets], verbs: [list]}
+  - {apiGroups: [twokey.mohamed-salih.github.io], resources: [proposals], verbs: [list]}
+  - {apiGroups: [twokey.mohamed-salih.github.io], resources: [proposals/status], verbs: [patch]}
+---
+{{- $namespace := . }}
+{{- range $role := list "agent" "executor" }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: twokey-{{ $role }}, namespace: {{ $namespace }}}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: twokey-{{ $role }}}
+subjects:
+  - {kind: ServiceAccount, name: twokey-{{ $role }}, namespace: {{ $release.Namespace }}}
+---
+{{- end }}
+{{- end }}

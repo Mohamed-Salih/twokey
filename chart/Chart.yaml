@@ -1,0 +1,6 @@
+apiVersion: v2
+name: twokey
+description: An on-call agent that investigates alone and needs a person to act
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.30.0-0"

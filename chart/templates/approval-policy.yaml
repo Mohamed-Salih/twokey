@@ -1,0 +1,31 @@
+# Who may turn the second key. Enforced by the API server, so it holds even if RBAC is too generous.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: twokey-approval
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [twokey.mohamed-salih.github.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [proposals]
+  matchConditions:
+    - name: a-decision-is-being-made
+      expression: "has(object.approval) && (oldObject == null || !has(oldObject.approval))"
+  validations:
+    - expression: "oldObject != null"
+      message: a proposal cannot be created already approved
+    - expression: "!request.userInfo.username.startsWith('system:serviceaccount:')"
+      message: only a person can approve or deny
+    - expression: "object.approval.by == request.userInfo.username"
+      message: approval.by must be the user making the request
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: twokey-approval
+spec:
+  policyName: twokey-approval
+  validationActions: [Deny, Audit]

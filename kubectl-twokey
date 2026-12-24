@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# kubectl plugin: kubectl twokey approve|deny <proposal> [-n namespace]
+set -euo pipefail
+decision=${1:-} name=${2:-}
+[[ $decision =~ ^(approve|deny)$ && -n $name ]] || { sed -n 2p "$0"; exit 1; }
+shift 2
+kubectl get proposal "$name" "$@" -o jsonpath='{.spec.action}{" on "}{.spec.deployment}{": "}{.spec.cause}{"\n"}'
+me=$(kubectl auth whoami "$@" -o jsonpath='{.status.userInfo.username}')
+kubectl patch proposal "$name" "$@" --type merge \
+  -p "$(printf '{"approval":{"decision":"%s","by":"%s"}}' "$decision" "$me")"

@@ -1,0 +1,17 @@
+image: ghcr.io/mohamed-salih/twokey:0.1.0
+imagePullPolicy: IfNotPresent
+
+# The only namespaces the agent may read and the executor may change.
+namespaces: []
+
+# Secret with "webhook-token" (Alertmanager sends it) and "anthropic-api-key". Optional: "notify-url".
+secret: twokey
+
+model: claude-opus-5-6
+effort: medium
+prometheusUrl: ""
+proposalTtlMinutes: 60
+maxReplicas: 20
+
+# For tests or a gateway. Empty means the Claude API.
+anthropicBaseUrl: ""

@@ -1,0 +1,60 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: proposals.twokey.mohamed-salih.github.io
+spec:
+  group: twokey.mohamed-salih.github.io
+  scope: Namespaced
+  names: {kind: Proposal, plural: proposals, singular: proposal}
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources: {status: {}}
+      additionalPrinterColumns:
+        - {name: Deployment, type: string, jsonPath: .spec.deployment}
+        - {name: Action, type: string, jsonPath: .spec.action}
+        - {name: Decision, type: string, jsonPath: .approval.decision}
+        - {name: By, type: string, jsonPath: .approval.by}
+        - {name: Phase, type: string, jsonPath: .status.phase}
+        - {name: Cause, type: string, jsonPath: .spec.cause, priority: 1}
+        - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          x-kubernetes-validations:
+            - rule: "!has(oldSelf.approval) || (has(self.approval) && self.approval == oldSelf.approval)"
+              message: a decision is final
+          properties:
+            spec:
+              type: object
+              required: [cause, evidence, action, revision, replicas, deployment, observed, expiresAt]
+              x-kubernetes-validations:
+                - {rule: self == oldSelf, message: "a proposal cannot change after it was written"}
+              properties:
+                cause: {type: string, maxLength: 2000}
+                evidence: {type: array, minItems: 1, maxItems: 5, items: {type: string, maxLength: 2000}}
+                action: {type: string, enum: [rollback, scale, restart, none]}
+                revision: {type: integer, minimum: 0}
+                replicas: {type: integer, minimum: 0}
+                nextStep: {type: string, maxLength: 2000}
+                deployment: {type: string, maxLength: 253}
+                observed:
+                  type: object
+                  required: [uid, generation]
+                  properties:
+                    uid: {type: string}
+                    generation: {type: integer}
+                expiresAt: {type: string, format: date-time}
+            approval:
+              type: object
+              required: [decision, by]
+              properties:
+                decision: {type: string, enum: [approve, deny]}
+                by: {type: string, minLength: 1, maxLength: 253}
+            status:
+              type: object
+              properties:
+                phase: {type: string, enum: [Running, Done, Denied, Expired, Refused, Failed]}
+                message: {type: string}

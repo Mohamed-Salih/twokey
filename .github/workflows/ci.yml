@@ -1,0 +1,32 @@
+name: ci
+on:
+  push: {branches: [main], tags: ["v*"]}
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt
+      - run: python -m unittest tests.test_twokey
+      - run: helm lint chart --set namespaces={shop}
+      - run: docker build -t twokey:e2e .
+      - run: kind create cluster --wait 90s && kind load docker-image twokey:e2e
+      - run: ./tests/e2e.sh
+  image:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          image=ghcr.io/mohamed-salih/twokey:${GITHUB_REF_NAME#v}
+          echo "${{ github.token }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --label org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY -t "$image" .
+          docker push "$image"

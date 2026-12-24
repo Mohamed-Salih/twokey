@@ -1,0 +1,85 @@
+{{- define "twokey.pod" }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        seccompProfile: {type: RuntimeDefault}
+{{- end }}
+{{- define "twokey.container" }}
+          image: {{ .Values.image }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twokey-agent
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: twokey-agent}}
+  template:
+    metadata: {labels: {app: twokey-agent}}
+    spec:
+      serviceAccountName: twokey-agent
+      {{- include "twokey.pod" . }}
+      containers:
+        - name: agent
+          {{- include "twokey.container" . }}
+          command: [python, -m, twokey.agent]
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe: {httpGet: {path: /healthz, port: http}}
+          resources:
+            requests: {cpu: 20m, memory: 96Mi}
+            limits: {memory: 256Mi}
+          env:
+            - {name: NAMESPACES, value: {{ join "," .Values.namespaces | quote }}}
+            - {name: MODEL, value: {{ .Values.model | quote }}}
+            - {name: EFFORT, value: {{ .Values.effort | quote }}}
+            - {name: PROPOSAL_TTL_MINUTES, value: {{ .Values.proposalTtlMinutes | quote }}}
+            {{- with .Values.prometheusUrl }}
+            - {name: PROMETHEUS_URL, value: {{ . | quote }}}
+            {{- end }}
+            {{- with .Values.anthropicBaseUrl }}
+            - {name: ANTHROPIC_BASE_URL, value: {{ . | quote }}}
+            {{- end }}
+            - name: WEBHOOK_TOKEN
+              valueFrom: {secretKeyRef: {name: {{ .Values.secret }}, key: webhook-token}}
+            - name: ANTHROPIC_API_KEY
+              valueFrom: {secretKeyRef: {name: {{ .Values.secret }}, key: anthropic-api-key}}
+            - name: WEBHOOK_URL
+              valueFrom: {secretKeyRef: {name: {{ .Values.secret }}, key: notify-url, optional: true}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: twokey-agent
+spec:
+  selector: {app: twokey-agent}
+  ports: [{port: 80, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: twokey-executor
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: twokey-executor}}
+  template:
+    metadata: {labels: {app: twokey-executor}}
+    spec:
+      serviceAccountName: twokey-executor
+      {{- include "twokey.pod" . }}
+      containers:
+        - name: executor
+          {{- include "twokey.container" . }}
+          command: [python, -m, twokey.executor]
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 128Mi}
+          env:
+            - {name: NAMESPACES, value: {{ join "," .Values.namespaces | quote }}}
+            - {name: MAX_REPLICAS, value: {{ .Values.maxReplicas | quote }}}
